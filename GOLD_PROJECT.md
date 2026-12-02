@@ -13,9 +13,30 @@ gold (XAU/USD) using 15-minute bars. Built for learning, so every file explains
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                # should say: 4 passed
+python -m pytest -q                # should say: 5 passed
 python run.py --source synthetic   # runs with fake data, no internet needed
+streamlit run dashboard.py         # opens the dashboard at http://localhost:8501
 ```
+
+## The dashboard
+
+`streamlit run dashboard.py` opens a web app in your browser with four tabs:
+
+- **Overview:** plain-language health checks (red flags first), growth-of-$1 and drawdown
+  charts for every strategy, and the full metrics table.
+- **Strategy detail:** pick one strategy. You see before- vs after-cost equity (the gap is
+  what your broker earned), the price coloured by long/short position, and a monthly
+  returns heatmap.
+- **Noise test:** runs your rule on 50–200 random-walk price series that have no edge. If many
+  of them do as well as your real result, your result is not evidence of skill.
+- **How to read this:** what each number means.
+
+The sidebar lets you switch data (synthetic / Yahoo / upload a CSV), bar size (15m to 1D),
+costs and strategy settings. Change the settings and press **Run backtest**.
+
+**A warning about the sliders:** every time you nudge a setting until the chart looks better,
+you are overfitting. The dashboard makes this very easy to do. Write down each setting you
+try, and treat the final "best" result with suspicion.
 
 ## Project layout
 
@@ -26,7 +47,9 @@ python run.py --source synthetic   # runs with fake data, no internet needed
 | `gold_algo/metrics.py` | Sharpe, drawdown, cost drag | How to judge a strategy (not accuracy!) |
 | `gold_algo/strategies.py` | Buy & hold, MA crossover, mean reversion | Baselines, trend vs mean-reversion |
 | `gold_algo/ml.py` | Gradient-boosted trees, walk-forward | Features, labels, leakage, walk-forward |
+| `gold_algo/pipeline.py` | Runs all strategies the same way | Shared by run.py and the dashboard |
 | `run.py` | Runs everything, prints a table | Putting it together |
+| `dashboard.py` | Web dashboard (Streamlit) | Seeing results visually |
 | `tests/` | Catches fake-profit bugs | Why tests matter in trading code |
 
 ## The first lesson: random data can look profitable

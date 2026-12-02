@@ -6,6 +6,8 @@ Examples:
     python run.py --source yahoo                # last ~60 days of real gold futures
     python run.py --source csv --path data/XAUUSD_1m.csv
     python run.py --source csv --path data/XAUUSD_1m.csv --cost-bps 2   # stress-test costs
+
+For a visual version, run:  streamlit run dashboard.py
 """
 
 from __future__ import annotations
@@ -14,9 +16,9 @@ import argparse
 
 import pandas as pd
 
-from gold_algo import data, ml, strategies
-from gold_algo.backtest import run_backtest
+from gold_algo import data
 from gold_algo.metrics import compare
+from gold_algo.pipeline import Settings, run_all
 
 
 def main() -> None:
@@ -42,29 +44,13 @@ def main() -> None:
     print(f"Bars: {len(df):,}   from {df.index[0]}   to {df.index[-1]}")
     print(f"Cost assumption: {args.cost_bps} bp per unit traded\n")
 
-    positions: dict[str, pd.Series] = {
-        "buy_and_hold": strategies.buy_and_hold(df),
-        "ma_cross_20_100": strategies.ma_crossover(df, 20, 100),
-        "mean_rev_48_z2": strategies.mean_reversion(df, 48, 2.0),
-    }
+    out = run_all(df, Settings(cost_bps=args.cost_bps, use_ml=not args.no_ml))
+    for note in out.notes:
+        print("!!", note)
+    print(f"Evaluation period (out-of-sample only): {out.eval_start} -> {out.prices.index[-1]}\n")
 
-    if not args.no_ml:
-        # Use smaller windows when there is little data (e.g. Yahoo's 60 days)
-        train = min(22_000, len(df) // 2)
-        test = max(500, min(2_000, len(df) // 10))
-        print(f"ML walk-forward: train {train} bars, retrain every {test} bars ...")
-        positions["ml_gbm"], _ = ml.walk_forward(df, train_bars=train, test_bars=test)
-        positions["ml_SHUFFLED_check"], _ = ml.walk_forward(
-            df, train_bars=train, test_bars=test, shuffle_labels=True
-        )
-        # Compare every strategy over the SAME period (when the ML had a model).
-        df = df.iloc[train:]
-        positions = {k: v.iloc[train:] for k, v in positions.items()}
-        print(f"Evaluation period (out-of-sample only): {df.index[0]} -> {df.index[-1]}\n")
-
-    results = {name: run_backtest(df["close"], pos, args.cost_bps) for name, pos in positions.items()}
     with pd.option_context("display.width", 200, "display.max_columns", 20):
-        print(compare(results))
+        print(compare(out.results))
 
     print(
         "\nHow to read this:\n"
